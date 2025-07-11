@@ -5,6 +5,8 @@ import csv
 import time
 import pickle
 import logging
+from typing import Tuple
+
 
 import torch
 from torchvision import datasets, transforms
@@ -106,7 +108,7 @@ def model_from_checkpoint(hidden_net, checkpoint):
     hidden_net.optimizer_discrim.load_state_dict(checkpoint['discrim-optim'])
 
 
-def load_options(options_file_name) -> (TrainingOptions, HiDDenConfiguration, dict):
+def load_options(options_file_name) -> Tuple[TrainingOptions, HiDDenConfiguration, dict]:
     """ Loads the training, model, and noise configurations from the given folder """
     with open(os.path.join(options_file_name), 'rb') as f:
         train_options = pickle.load(f)
@@ -124,7 +126,7 @@ def get_data_loaders(hidden_config: HiDDenConfiguration, train_options: Training
     transform it into tensor, and normalize it."""
     data_transforms = {
         'train': transforms.Compose([
-            transforms.RandomCrop((hidden_config.H, hidden_config.W), pad_if_needed=True),
+            transforms.RandomCrop((hidden_config.H, hidden_config.W)),
             transforms.ToTensor(),
             transforms.Normalize([0.5, 0.5, 0.5], [0.5, 0.5, 0.5])
         ]),
