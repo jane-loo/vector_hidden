@@ -16,6 +16,35 @@ import torch.nn.functional as F
 
 from options import HiDDenConfiguration, TrainingOptions
 from model.hidden import Hidden
+from vector_dataset import get_vector_data_loaders as real_vector_data_loaders
+
+# ========== 向量数据加载器 ==========
+class VectorDataset(torch.utils.data.Dataset):
+    """
+    随机生成向量和标签的Dataset，用于向量任务测试和训练
+    """
+    def __init__(self, num_samples, input_length):
+        self.num_samples = num_samples
+        self.input_length = input_length
+    def __len__(self):
+        return self.num_samples
+    def __getitem__(self, idx):
+        vector = torch.randn(self.input_length)
+        label = 0  # 可根据需要自定义
+        return vector, label
+
+def get_vector_data_loaders(hidden_config, train_options):
+    """
+    获取真实向量任务的训练和验证数据加载器，调用vector_dataset.py实现
+    :param hidden_config: VectorHiDDenConfiguration
+    :param train_options: TrainingOptions
+    :return: (train_loader, val_loader)
+    """
+    train_folder = train_options.train_folder
+    val_folder = train_options.validation_folder
+    batch_size = train_options.batch_size
+    vector_size = hidden_config.input_length
+    return real_vector_data_loaders(train_folder, val_folder, batch_size, vector_size=vector_size, num_workers=0)
 
 
 def image_to_tensor(image):

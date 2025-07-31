@@ -8,6 +8,7 @@ from collections import defaultdict  # 导入字典工具，用于存储损失
 
 from options import *  # 导入所有options.py中的内容
 from model.hidden import Hidden  # 导入Hidden模型类
+from model.vector_hidden import VectorHidden  # 导入向量Hidden模型类
 from average_meter import AverageMeter  # 导入平均值计算器
 
 
@@ -92,3 +93,93 @@ def train(model: Hidden,
         utils.save_checkpoint(model, train_options.experiment_name, epoch, os.path.join(this_run_folder, 'checkpoints'))  # 保存模型检查点
         utils.write_losses(os.path.join(this_run_folder, 'validation.csv'), validation_losses, epoch,
                            time.time() - epoch_start)  # 保存验证损失到csv
+
+
+def train_vector(model: VectorHidden,
+                 device: torch.device,
+                 hidden_config: VectorHiDDenConfiguration,
+                 train_options: TrainingOptions,
+                 this_run_folder: str,
+                 tb_logger):
+    """
+    训练向量版HiDDeN模型的主函数
+    :param model: 向量模型对象
+    :param device: 设备对象（GPU或CPU）
+    :param hidden_config: 向量网络结构配置
+    :param train_options: 训练参数配置
+    :param this_run_folder: 当前实验的输出文件夹
+    :param tb_logger: TensorBoardLogger对象，若为None则不记录Tensorboard日志
+    :return:
+    """
+    train_data, val_data = utils.get_vector_data_loaders(hidden_config, train_options)  # 获取训练和验证数据加载器
+    file_count = len(train_data.dataset)  # 训练集样本总数
+    if file_count % train_options.batch_size == 0:
+        steps_in_epoch = file_count // train_options.batch_size
+    else:
+        steps_in_epoch = file_count // train_options.batch_size + 1
+
+    print_each = 10
+    for epoch in range(train_options.start_epoch, train_options.number_of_epochs + 1):
+        logging.info('\nStarting epoch {}/{}'.format(epoch, train_options.number_of_epochs))
+        logging.info('Batch size = {}\nSteps in epoch = {}'.format(train_options.batch_size, steps_in_epoch))
+        training_losses = defaultdict(AverageMeter)
+        epoch_start = time.time()
+        step = 1
+        for vector, _ in train_data:
+            vector = vector.to(device)
+            message = torch.Tensor(np.random.choice([0, 1], (vector.shape[0], hidden_config.message_length))).to(device)
+            losses, _ = model.train_on_batch([vector, message])
+            for name, loss in losses.items():
+                training_losses[name].update(loss)
+            if step % print_each == 0 or step == steps_in_epoch:
+                logging.info('Epoch: {}/{} Step: {}/{}'.format(epoch, train_options.number_of_epochs, step, steps_in_epoch))
+                utils.log_progress(training_losses)
+                logging.info('-' * 40)
+            step += 1
+        train_duration = time.time() - epoch_start
+        logging.info('Epoch {} training duration {:.2f} sec'.format(epoch, train_duration))
+        logging.info('-' * 40)
+        utils.write_losses(os.path.join(this_run_folder, 'train.csv'), training_losses, epoch, train_duration)
+        if tb_logger is not None:
+            tb_logger.save_losses(training_losses, epoch)
+            tb_logger.save_grads(epoch)
+            tb_logger.save_tensors(epoch)
+
+        validation_losses = defaultdict(AverageMeter)
+        logging.info('Running validation for epoch {}/{}'.format(epoch, train_options.number_of_epochs))
+        import pickle
+        test_save_dir = os.path.join('data_vector', 'test')
+        if not os.path.exists(test_save_dir):
+            os.makedirs(test_save_dir)
+        batch_idx = 0
+        for vector, _ in val_data:
+            vector = vector.to(device)
+            message = torch.Tensor(np.random.choice([0, 1], (vector.shape[0], hidden_config.message_length))).to(device)
+            losses, (encoded_vectors, noised_vectors, decoded_messages) = model.validate_on_batch([vector, message])
+            # 保存encoded_vectors和message，并做随机维度打乱
+            encoded_vectors_cpu = encoded_vectors.cpu()
+            message_cpu = message.cpu()
+            # 对每个向量做随机permutation
+            permuted_vectors = []
+            permutations = []
+            for vec in encoded_vectors_cpu:
+                perm = torch.randperm(vec.shape[0])
+                permutations.append(perm)
+                permuted_vectors.append(vec[perm])
+            permuted_vectors = torch.stack(permuted_vectors)
+            permutations = torch.stack(permutations)
+            save_dict = {
+                'encoded_vectors': encoded_vectors_cpu,
+                'messages': message_cpu,
+                'permuted_vectors': permuted_vectors,
+                'permutations': permutations
+            }
+            with open(os.path.join(test_save_dir, f'batch_{batch_idx}.pkl'), 'wb') as f:
+                pickle.dump(save_dict, f)
+            batch_idx += 1
+            for name, loss in losses.items():
+                validation_losses[name].update(loss)
+        utils.log_progress(validation_losses)
+        logging.info('-' * 40)
+        utils.save_checkpoint(model, train_options.experiment_name, epoch, os.path.join(this_run_folder, 'checkpoints'))
+        utils.write_losses(os.path.join(this_run_folder, 'validation.csv'), validation_losses, epoch, time.time() - epoch_start)

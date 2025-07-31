@@ -50,9 +50,44 @@ class HiDDenConfiguration():
         self.adversarial_loss = adversarial_loss  # 对抗损失权重
         self.enable_fp16 = enable_fp16  # 是否启用混合精度训练
 
+
+class VectorHiDDenConfiguration():
+    """
+    一维向量HiDDeN网络结构和损失参数配置类
+    用于描述以一维向量为输入的编码器、解码器等结构的超参数
+    """
+    def __init__(self,
+                 input_length: int,  # 输入向量长度
+                 message_length: int,  # 水印消息长度
+                 vector_encoder_blocks: int,  # 向量编码器的层数
+                 vector_encoder_features: int,  # 向量编码器每层特征长度
+                 vector_decoder_blocks: int,  # 向量解码器的层数
+                 vector_decoder_features: int,  # 向量解码器每层特征长度
+                 use_discriminator: bool,  # 是否使用判别器（对抗训练）
+                 vector_discriminator_blocks: int,  # 向量判别器的层数
+                 vector_discriminator_features: int,  # 向量判别器每层特征数
+                 decoder_loss: float,  # 解码损失权重
+                 encoder_loss: float,  # 编码损失权重
+                 adversarial_loss: float,  # 对抗损失权重
+                 enable_fp16: bool = False  # 是否启用混合精度训练
+                 ):
+        self.input_length = input_length  # 输入向量长度
+        self.message_length = message_length  # 水印消息长度（比特数）
+        self.vector_encoder_blocks = vector_encoder_blocks  # 向量编码器的层数
+        self.vector_encoder_features = vector_encoder_features  # 向量编码器每层特征长度
+        self.vector_decoder_blocks = vector_decoder_blocks  # 向量解码器的层数
+        self.vector_decoder_features = vector_decoder_features  # 向量解码器每层特征长度
+        self.decoder_loss = decoder_loss  # 解码损失权重
+        self.encoder_loss = encoder_loss  # 编码损失权重
+        self.adversarial_loss = adversarial_loss  # 对抗损失权重
+        self.use_discriminator = use_discriminator  # 是否使用判别器（对抗训练）
+        self.vector_discriminator_blocks = vector_discriminator_blocks  # 向量判别器的层数
+        self.vector_discriminator_features = vector_discriminator_features  # 向量判别器每层特征数
+        self.enable_fp16 = enable_fp16  # 是否启用混合精度训练
+
 # =====================
 # 代码整体作用说明：
-# 本文件定义了两个配置类：TrainingOptions 和 HiDDenConfiguration。
-# TrainingOptions 用于保存训练过程的各种参数（如batch大小、轮数、数据路径等），
-# HiDDenConfiguration 用于保存HiDDeN模型结构和损失函数的所有超参数。
-# 这样做可以让训练和模型初始化时参数管理更清晰、易维护。
+# 本文件定义了三个配置类：TrainingOptions、HiDDenConfiguration 和 VectorHiDDenConfiguration。
+# VectorHiDDenConfiguration 专门用于一维向量输入的HiDDeN模型结构和损失参数配置，
+# 并增加了use_discriminator、vector_discriminator_blocks、vector_discriminator_features参数，
+# 便于管理和区分不同类型的模型结构。
